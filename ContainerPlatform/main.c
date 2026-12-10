@@ -5,6 +5,7 @@
 
 #define NODE_SIZE 32
 #define LINE_SIZE 128
+#define MAX_EVENTS 100
 
 typedef struct
 {
@@ -29,16 +30,28 @@ int main(void) {
     printf("Формат: HH:MM node containers restarts\n");
 
     Event event;
-    int status;
+    Event events[MAX_EVENTS];
 
-    while (1)
+    int status;
+    int count = 0;
+
+    while (count < MAX_EVENTS)
     {
         status = readEvent(&event);
+
         if (status == 0)
             break;
+
         if (status == 1)
+        {
+            events[count] = event;
+            count++;
+
             printf("Запись принята: %02d:%02d %s %d %d\n", event.h, event.m, event.node, event.containers, event.restarts);
+        }
     }
+
+    printf("Записей в массиве: %d\n", count);
     return ferror(stdin) ? 1 : 0;
 }
 
