@@ -1,10 +1,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <locale.h>
-#include <stdlib.h>
 #include <string.h>
-#include <limits.h>
-#include <errno.h>
 
 #define NODE_SIZE 32
 #define LINE_SIZE 128
@@ -43,4 +40,35 @@ int main(void) {
             printf("Запись принята: %02d:%02d %s %d %d\n", event.h, event.m, event.node, event.containers, event.restarts);
     }
     return ferror(stdin) ? 1 : 0;
+}
+
+int readEvent(Event* event)
+{
+    char line[LINE_SIZE];
+    char extra;
+
+    printf("Введите сообщение или exit: ");
+
+    if (fgets(line, LINE_SIZE, stdin) == NULL)
+        return 0;
+
+    line[strcspn(line, "\n")] = '\0';
+
+    if (strcmp(line, "exit") == 0)
+        return 0;
+
+    if (sscanf(line, "%2d:%2d %31s %d %d %c",
+        &(*event).h, &(*event).m, (*event).node, &(*event).containers, &(*event).restarts, &extra) != 5)
+    {
+        printf("Ошибка формата сообщения.\n");
+        return -1;
+    }
+
+    if ((*event).h < 0 || (*event).h > 23 || (*event).m < 0 || (*event).m > 59 || (*event).containers < 0 || (*event).restarts < 0)
+    {
+        printf("Недопустимые значения.\n");
+        return -1;
+    }
+
+    return 1;
 }
