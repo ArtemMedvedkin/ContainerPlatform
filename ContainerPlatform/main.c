@@ -19,7 +19,7 @@ typedef struct
 } Event;
 
 int readEvent(Event* event);
-int isDuplicate(Event events[], int count, Event event);
+int isDuplicate(Event events[], int count, Event event, long archiveStart);
 int archiveEvents(Event events[], int count);
 
 int main(void) {
@@ -42,6 +42,28 @@ int main(void) {
     int duplicates = 0;
     int archived = 0;
     int saved;
+    int duplicateStatus;
+    long archiveStart;
+
+    FILE* file = fopen("archive.txt", "a+b");
+
+    if (file == NULL)
+    {
+        printf("Ошибка открытия архива.\n");
+        return 1;
+    }
+
+    if (fseek(file, 0, SEEK_END) != 0)
+    {
+        fclose(file);
+        return 1;
+    }
+
+    archiveStart = ftell(file);
+    fclose(file);
+
+    if (archiveStart < 0)
+        return 1;
 
     while (1)
     {
@@ -54,7 +76,15 @@ int main(void) {
         {
             received++;
 
-            if (isDuplicate(events, count, event))
+            duplicateStatus = isDuplicate(events, count, event, archiveStart);
+
+            if (duplicateStatus == -1)
+            {
+                printf("Ошибка чтения архива.\n");
+                return 1;
+            }
+
+            if (duplicateStatus == 1)
             {
                 duplicates++;
                 printf("Дубликат отброшен.\n");
@@ -128,7 +158,7 @@ int readEvent(Event* event)
 
     return 1;
 }
-int isDuplicate(Event events[], int count, Event event)
+int isDuplicate(Event events[], int count, Event event, long archiveStart)
 {
     int time = event.h * 60 + event.m;
 
@@ -142,12 +172,48 @@ int isDuplicate(Event events[], int count, Event event)
         }
     }
 
+    FILE* file = fopen("archive.txt", "rb");
+    Event old;
+    int result;
+
+    if (file == NULL)
+        return -1;
+
+    if (fseek(file, archiveStart, SEEK_SET) != 0)
+    {
+        fclose(file);
+        return -1;
+    }
+
+    while ((result = fscanf(file, "%2d:%2d %31s %d %d",
+        &old.h, &old.m, old.node, &old.containers, &old.restarts)) == 5)
+    {
+        int oldTime = old.h * 60 + old.m;
+
+        if (strcmp(old.node, event.node) == 0 &&
+            old.containers == event.containers &&
+            old.restarts == event.restarts &&
+            abs(time - oldTime) <= TIME_LIMIT)
+        {
+            fclose(file);
+            return 1;
+        }
+    }
+
+    if (ferror(file) || result != EOF)
+    {
+        fclose(file);
+        return -1;
+    }
+
+    fclose(file);
+
     return 0;
 }
 
 int archiveEvents(Event events[], int count)
 {
-    FILE* file = fopen("archive.txt", "a");
+    FILE* file = fopen("archive.txt", "ab");
 
     if (file == NULL)
     {
