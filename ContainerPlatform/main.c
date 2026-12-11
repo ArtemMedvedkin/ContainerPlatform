@@ -20,6 +20,7 @@ typedef struct
 
 int readEvent(Event* event);
 int isDuplicate(Event events[], int count, Event event);
+int archiveEvents(Event events[], int count);
 
 int main(void) {
     setlocale(LC_CTYPE, ".UTF-8");
@@ -39,8 +40,10 @@ int main(void) {
     int count = 0;
     int received = 0;
     int duplicates = 0;
+    int archived = 0;
+    int saved;
 
-    while (received < MAX_EVENTS)
+    while (1)
     {
         status = readEvent(&event);
 
@@ -65,11 +68,35 @@ int main(void) {
                     event.h, event.m, event.node,
                     event.containers, event.restarts);
             }
+            if (received % MAX_EVENTS == 0)
+            {
+                saved = archiveEvents(events, count);
+
+                if (saved == -1)
+                    return 1;
+
+                archived += saved;
+                count = 0;
+
+                printf("Архивация выполнена.\n");
+            }
         }
+    }
+    if (count > 0)
+    {
+        saved = archiveEvents(events, count);
+
+        if (saved == -1)
+            return 1;
+
+        archived += saved;
+        count = 0;
     }
     printf("\nПолучено сообщений: %d\n", received);
     printf("Отброшено дубликатов: %d\n", duplicates);
-    printf("Записей в массиве: %d\n", count);
+    printf("Записано в архив: %d\n", archived);
+
+    return 0;
 }
 
 int readEvent(Event* event)
@@ -87,8 +114,7 @@ int readEvent(Event* event)
     if (strcmp(line, "exit") == 0)
         return 0;
 
-    if (sscanf(line, "%2d:%2d %31s %d %d %c",
-        &(*event).h, &(*event).m, (*event).node, &(*event).containers, &(*event).restarts, &extra) != 5)
+    if (sscanf(line, "%2d:%2d %31s %d %d %c", &(*event).h, &(*event).m, (*event).node, &(*event).containers, &(*event).restarts, &extra) != 5)
     {
         printf("Ошибка формата сообщения.\n");
         return -1;
@@ -117,4 +143,29 @@ int isDuplicate(Event events[], int count, Event event)
     }
 
     return 0;
+}
+
+int archiveEvents(Event events[], int count)
+{
+    FILE* file = fopen("archive.txt", "a");
+
+    if (file == NULL)
+    {
+        printf("Ошибка открытия файла.\n");
+        return -1;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        if (fprintf(file, "%02d:%02d %s %d %d\n", events[i].h, events[i].m, events[i].node, events[i].containers, events[i].restarts) < 0)
+        {
+            fclose(file);
+            return -1;
+        }
+    }
+
+    if (fclose(file) != 0)
+        return -1;
+
+    return count;
 }
